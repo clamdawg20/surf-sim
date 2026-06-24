@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wave Simulator</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/3.11.0/tabler-icons.min.css">
+<style>
+  :root {
+    --color-background-primary: #ffffff;
+    --color-background-secondary: #f4f2ec;
+    --color-background-tertiary: #faf9f5;
+    --color-text-primary: #1c1c1a;
+    --color-text-secondary: #6b6a63;
+    --color-text-tertiary: #9a988e;
+    --color-border-tertiary: rgba(0,0,0,0.12);
+    --color-border-secondary: rgba(0,0,0,0.22);
+    --color-border-primary: rgba(0,0,0,0.32);
+    --color-background-info: #e6f1fb;
+    --color-text-info: #0c447c;
+    --color-border-info: #378add;
+    --color-background-success: #eaf3de;
+    --color-text-success: #27500a;
+    --color-border-success: #639922;
+    --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --border-radius-md: 8px;
+    --border-radius-lg: 12px;
+    --border-radius-xl: 16px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-background-primary: #26262410;
+      --color-background-primary: #2a2a27;
+      --color-background-secondary: #1f1f1d;
+      --color-background-tertiary: #161614;
+      --color-text-primary: #ecebe6;
+      --color-text-secondary: #a3a299;
+      --color-text-tertiary: #6f6e66;
+      --color-border-tertiary: rgba(255,255,255,0.14);
+      --color-border-secondary: rgba(255,255,255,0.26);
+      --color-border-primary: rgba(255,255,255,0.36);
+      --color-background-info: #0c2840;
+      --color-text-info: #85b7eb;
+      --color-border-info: #378add;
+      --color-background-success: #1d3308;
+      --color-text-success: #c0dd97;
+      --color-border-success: #639922;
+    }
+    body { background: #161614; }
+  }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--color-background-tertiary);
+    color: var(--color-text-primary);
+    font-family: var(--font-sans);
+    padding: 24px 16px 60px;
+  }
+  .page { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 500; margin: 0 0 4px; }
+  .sub { color: var(--color-text-secondary); font-size: 14px; margin: 0 0 20px; }
+  button {
+    font-family: inherit; font-size: 13px; color: var(--color-text-primary);
+    background: transparent; border: 0.5px solid var(--color-border-secondary);
+    border-radius: var(--border-radius-md); padding: 5px 11px; cursor: pointer;
+    transition: background .12s ease, transform .06s ease;
+  }
+  button:hover { background: var(--color-background-secondary); }
+  button:active { transform: scale(0.98); }
+  input[type=range] { accent-color: #378add; width: 100%; height: 18px; cursor: pointer; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Wave simulator</h1>
+<p class="sub">Cross-shore linear-wave model with a surf view. Drag the seabed to reshape it, adjust the sliders, and switch to surf view for a live surf-quality score. Units: feet, miles, knots.</p>
+
+<h2 class="sr-only">Cross-shore wave simulator with a surf view mode, using imperial units: feet for heights, miles for fetch, knots for speeds. Physics computed in SI internally.</h2>
+
+<style>
+  .ws { font-family: var(--font-sans); font-size: 13px; color: var(--color-text-primary); }
+  .ws-views { display: inline-flex; gap: 4px; margin-bottom: 10px; }
+  .ws-views button { font-size: 13px; padding: 6px 14px; }
+  .ws-views button.on { background: var(--color-background-info); color: var(--color-text-info); border-color: var(--color-border-info); }
+  .ws-cv { position: relative; width: 100%; background: var(--color-background-secondary); border-radius: var(--border-radius-lg); border: 0.5px solid var(--color-border-tertiary); overflow: hidden; }
+  .ws-cv canvas { display: block; width: 100%; height: 340px; cursor: crosshair; }
+  .ws-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-top: 0.5px solid var(--color-border-tertiary); background: var(--color-background-primary); font-size: 12px; color: var(--color-text-secondary); }
+  .ws-bar .sp { flex: 1; }
+  .ws-bar button { font-size: 12px; padding: 4px 10px; }
+  .ws-bar button.on { background: var(--color-background-info); color: var(--color-text-info); border-color: var(--color-border-info); }
+  .ws-card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 10px 12px; }
+  .ws-card h4 { margin: 0 0 8px; font-size: 12px; font-weight: 500; color: var(--color-text-secondary); }
+  .ws-r { display: grid; grid-template-columns: 92px 1fr 64px; align-items: center; gap: 8px; margin-bottom: 7px; }
+  .ws-r label { color: var(--color-text-secondary); font-size: 11.5px; }
+  .ws-r .v { font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; }
+  .ws-r.seg { grid-template-columns: 92px 1fr; }
+  .ws-seg { display: inline-flex; gap: 3px; }
+  .ws-seg button { font-size: 11px; padding: 3px 7px; flex: 1; }
+  .ws-seg button.on { background: var(--color-background-info); color: var(--color-text-info); border-color: var(--color-border-info); }
+  .ws-m { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 7px; }
+  .ws-mc { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 7px 9px; }
+  .ws-mc .k { font-size: 10.5px; color: var(--color-text-secondary); }
+  .ws-mc .val { font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .ws-mc .u { font-size: 10.5px; color: var(--color-text-tertiary); margin-left: 2px; }
+  .ws-pill { display: inline-block; padding: 2px 7px; border-radius: var(--border-radius-md); font-size: 11px; font-weight: 500; }
+  .ws-leg { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: var(--color-text-secondary); padding: 6px 12px; border-top: 0.5px solid var(--color-border-tertiary); background: var(--color-background-primary); }
+  .ws-leg span { display: inline-flex; align-items: center; gap: 4px; }
+  .ws-leg i.sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+</style>
+
+<div class="ws">
+
+  <div class="ws-views">
+    <button id="v-sim" class="on"><i class="ti ti-chart-line" aria-hidden="true"></i> Cross-section</button>
+    <button id="v-surf"><i class="ti ti-ripple" aria-hidden="true"></i> Surf view</button>
+  </div>
+
+  <div class="ws-cv" style="margin-bottom: 12px;">
+    <canvas id="ws-c" width="1400" height="680" aria-label="Wave simulation canvas"></canvas>
+    <div class="ws-leg" id="ws-leg">
+      <span><i class="sw" style="background:#185FA5"></i>Surface</span>
+      <span><i class="sw" style="background:#888780"></i>Seabed (drag)</span>
+      <span><i class="sw" style="background:#E24B4A"></i>Breaker line</span>
+      <span><i class="sw" style="background:#7F77DD"></i>Mean level</span>
+      <span><i class="sw" style="background:#0F6E56"></i>Runup / TWL</span>
+      <span><i class="sw" style="background:#BA7517"></i>Orbits</span>
+      <span class="sp"></span>
+      <span id="ws-hint">Drag seabed to reshape</span>
+    </div>
+    <div class="ws-bar">
+      <span>Edit:</span>
+      <button id="ws-mb" class="on">Seabed</button>
+      <button id="ws-mt">Tide</button>
+      <button id="ws-orb" class="on">Orbits</button>
+      <span class="sp"></span>
+      <button data-p="ob">OB groundswell</button>
+      <button data-p="chop">Bay windchop</button>
+      <button data-p="reef">Steep reef</button>
+      <button data-p="bar">Sandbar</button>
+      <button id="ws-reset">Reset</button>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+    <div class="ws-card">
+      <h4>Wave &amp; sea</h4>
+      <div class="ws-r"><label>Height H&#8320;</label><input type="range" id="s-H" min="1" max="26" step="0.5" value="8"><span class="v"><span id="o-H">8.0</span> ft</span></div>
+      <div class="ws-r"><label>Period T</label><input type="range" id="s-T" min="3" max="20" step="0.5" value="13"><span class="v"><span id="o-T">13.0</span> s</span></div>
+      <div class="ws-r"><label>Direction &#952;</label><input type="range" id="s-dir" min="-60" max="60" step="1" value="20"><span class="v"><span id="o-dir">20</span>&#176;</span></div>
+      <div class="ws-r"><label>Wind speed</label><input type="range" id="s-U" min="0" max="60" step="1" value="0"><span class="v"><span id="o-U">0</span> kt</span></div>
+      <div class="ws-r"><label>Fetch</label><input type="range" id="s-F" min="1" max="2000" step="5" value="930"><span class="v"><span id="o-F">930</span> mi</span></div>
+      <div class="ws-r seg"><label>Wind dir.</label>
+        <span class="ws-seg" id="seg-wind">
+          <button data-w="off" class="on">Offshore</button>
+          <button data-w="cross">Cross</button>
+          <button data-w="on">Onshore</button>
+        </span>
+      </div>
+    </div>
+    <div class="ws-card">
+      <h4>Environment &amp; seabed</h4>
+      <div class="ws-r"><label>Tide</label><input type="range" id="s-tide" min="-10" max="10" step="0.5" value="0"><span class="v"><span id="o-tide">0.0</span> ft</span></div>
+      <div class="ws-r"><label>Breaker &#947;</label><input type="range" id="s-gam" min="0.6" max="1.2" step="0.01" value="0.78"><span class="v"><span id="o-gam">0.78</span></span></div>
+      <div class="ws-r"><label>Bed friction</label><input type="range" id="s-fw" min="0" max="0.1" step="0.002" value="0.01"><span class="v"><span id="o-fw">0.010</span></span></div>
+      <div class="ws-r"><label>Current U<sub>c</sub></label><input type="range" id="s-uc" min="-6" max="6" step="0.5" value="0"><span class="v"><span id="o-uc">0.0</span> kt</span></div>
+      <div class="ws-r"><label>Gravity g</label><input type="range" id="s-g" min="5" max="82" step="0.5" value="32.2"><span class="v"><span id="o-g">32.2</span></span></div>
+      <div class="ws-r"><label>Density &#961;</label><input type="range" id="s-rho" min="62" max="64.5" step="0.1" value="64"><span class="v"><span id="o-rho">64.0</span></span></div>
+    </div>
+  </div>
+
+  <div class="ws-card" id="ws-surf" style="display:none; margin-bottom:12px;">
+    <div style="display:flex; gap:16px; align-items:center; margin-bottom:12px;">
+      <div style="text-align:center; min-width:92px;">
+        <div id="sf-num" style="font-size:34px; font-weight:500; line-height:1;">&#8212;</div>
+        <div style="font-size:11px; color:var(--color-text-secondary);">surf score / 10</div>
+      </div>
+      <div style="flex:1;">
+        <div id="sf-verdict" style="font-size:15px; font-weight:500; margin-bottom:6px;">&#8212;</div>
+        <div style="height:8px; border-radius:4px; background:var(--color-background-secondary); overflow:hidden;">
+          <div id="sf-bar" style="height:100%; width:0%; background:#639922; border-radius:4px;"></div>
+        </div>
+        <div id="sf-sub" style="font-size:12px; color:var(--color-text-secondary); margin-top:6px;">&#8212;</div>
+      </div>
+    </div>
+    <div class="ws-m">
+      <div class="ws-mc"><div class="k">Breaker type</div><div class="val" style="font-size:13px"><span id="sf-bt">&#8212;</span></div></div>
+      <div class="ws-mc"><div class="k">Iribarren &#958;</div><div class="val"><span id="sf-xi">&#8212;</span></div></div>
+      <div class="ws-mc"><div class="k">Period T</div><div class="val"><span id="sf-T">&#8212;</span><span class="u">s</span></div></div>
+      <div class="ws-mc"><div class="k">Face height H_b</div><div class="val"><span id="sf-Hb">&#8212;</span><span class="u">ft</span></div></div>
+      <div class="ws-mc"><div class="k">Takeoff in</div><div class="val"><span id="sf-takeoff">&#8212;</span><span class="u">s</span></div></div>
+      <div class="ws-mc"><div class="k">Ride</div><div class="val"><span id="sf-ride">&#8212;</span><span class="u">s</span></div></div>
+      <div class="ws-mc"><div class="k">Outcome</div><div class="val" style="font-size:13px"><span id="sf-outcome">&#8212;</span></div></div>
+      <div class="ws-mc"><div class="k">Wall</div><div class="val" style="font-size:13px"><span id="sf-wall">&#8212;</span></div></div>
+      <div class="ws-mc"><div class="k">Wind</div><div class="val" style="font-size:13px"><span id="sf-wind">&#8212;</span></div></div>
+      <div class="ws-mc"><div class="k">Power P</div><div class="val"><span id="sf-P">&#8212;</span><span class="u">kW/ft</span></div></div>
+      <div class="ws-mc"><div class="k">Sea / swell</div><div class="val" style="font-size:13px"><span id="sf-ss">&#8212;</span></div></div>
+    </div>
+  </div>
+
+  <div class="ws-card" id="ws-phys">
+    <div class="ws-m">
+      <div class="ws-mc"><div class="k">L&#8320; deep</div><div class="val"><span id="m-L0">&#8212;</span><span class="u">ft</span></div></div>
+      <div class="ws-mc"><div class="k">Local L</div><div class="val"><span id="m-L">&#8212;</span><span class="u">ft</span></div></div>
+      <div class="ws-mc"><div class="k">Phase c</div><div class="val"><span id="m-c">&#8212;</span><span class="u">kt</span></div></div>
+      <div class="ws-mc"><div class="k">Group c_g</div><div class="val"><span id="m-cg">&#8212;</span><span class="u">kt</span></div></div>
+      <div class="ws-mc"><div class="k">Regime</div><div class="val"><span id="m-reg" class="ws-pill">&#8212;</span></div></div>
+      <div class="ws-mc"><div class="k">Steepness H/L</div><div class="val"><span id="m-st">&#8212;</span></div></div>
+      <div class="ws-mc"><div class="k">Ursell U_r</div><div class="val"><span id="m-ur">&#8212;</span></div></div>
+      <div class="ws-mc"><div class="k">Theory</div><div class="val" style="font-size:13px"><span id="m-th">&#8212;</span></div></div>
+      <div class="ws-mc"><div class="k">Iribarren &#958;</div><div class="val"><span id="m-xi">&#8212;</span></div></div>
+      <div class="ws-mc"><div class="k">Breaker type</div><div class="val" style="font-size:13px"><span id="m-bt">&#8212;</span></div></div>
+      <div class="ws-mc"><div class="k">H_b / h_b</div><div class="val"><span id="m-Hb">&#8212;</span><span class="u">ft</span></div></div>
+      <div class="ws-mc"><div class="k">Set-down</div><div class="val"><span id="m-sd">&#8212;</span><span class="u">ft</span></div></div>
+      <div class="ws-mc"><div class="k">Set-up &#951;&#772;</div><div class="val"><span id="m-su">&#8212;</span><span class="u">ft</span></div></div>
+      <div class="ws-mc"><div class="k">Runup R&#8322;%</div><div class="val"><span id="m-R">&#8212;</span><span class="u">ft</span></div></div>
+      <div class="ws-mc"><div class="k">Total water level</div><div class="val"><span id="m-TWL">&#8212;</span><span class="u">ft</span></div></div>
+      <div class="ws-mc"><div class="k">Longshore V</div><div class="val"><span id="m-V">&#8212;</span><span class="u">kt</span></div></div>
+      <div class="ws-mc"><div class="k">Wave power P</div><div class="val"><span id="m-P">&#8212;</span><span class="u">kW/ft</span></div></div>
+      <div class="ws-mc"><div class="k">Sea / swell</div><div class="val" style="font-size:13px"><span id="m-ss">&#8212;</span></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const FT=3.28084, KT=1.94384, MI=0.621371, LBFT3=0.0624280;
+  const canvas = document.getElementById('ws-c');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, Hpx = canvas.height;
+  const DX = 600, Y_TOP = -9, Y_BOT = 30;
+  const PXM_Y = Hpx / (Y_BOT - Y_TOP), PXM_X = W / DX;
+  const xToPx = x => (x/DX)*W, pxToX = px => (px/W)*DX;
+  const yToPx = y => (y-Y_TOP)*PXM_Y, pxToY = py => py/PXM_Y + Y_TOP;
+  const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+
+  const WATER='rgba(55,138,221,0.26)', WATER2='rgba(24,95,165,0.55)',
+        TUBE='rgba(8,68,124,0.6)', FOAM='rgba(255,255,255,0.92)',
+        SAND='rgba(136,135,128,0.55)', SANDL='#5F5E5A', BODY='#26215C', BOARD='#A32D2D';
+
+  const NB = 161; let bathy = new Float32Array(NB);
+  function smooth(p){ for(let q=0;q<p;q++){const t=new Float32Array(NB);t[0]=bathy[0];t[NB-1]=bathy[NB-1];for(let i=1;i<NB-1;i++)t[i]=(bathy[i-1]+2*bathy[i]+bathy[i+1])*0.25;bathy=t;} }
+  function preset(name){
+    const t=new Float32Array(NB);
+    for(let i=0;i<NB;i++){const x=(i/(NB-1))*DX;let v;
+      if(name==='beach'){ if(x<340)v=20-x*0.045; else if(x<520)v=20-340*0.045-(x-340)*0.026; else v=-(x-520)*0.05; }
+      else if(name==='reef'){ if(x<280)v=18-x*0.025; else if(x<360)v=11-(x-280)*0.11; else if(x<480)v=2.2-(x-360)*0.005; else v=1.6-(x-480)*0.04; }
+      else if(name==='bar'){ if(x<280)v=16-x*0.04; else if(x<360)v=4.8-(x-280)*0.045; else if(x<420)v=1.2+(x-360)*0.045; else if(x<520)v=3.9-(x-420)*0.035; else v=0.4-(x-520)*0.05; }
+      else { if(x<340)v=20-x*0.045; else if(x<520)v=20-340*0.045-(x-340)*0.026; else v=-(x-520)*0.05; }
+      t[i]=v;
+    }
+    bathy=t; smooth(2);
+  }
+  preset('default');
+  function depthAt(x){const f=clamp(x/DX,0,1);const i=f*(NB-1),i0=Math.floor(i),i1=Math.min(NB-1,i0+1),t=i-i0;return bathy[i0]*(1-t)+bathy[i1]*t;}
+
+  const st = { H:8/FT, T:13, dir:20, U:0, F:930/MI, wind:'off', tide:0, gam:0.78, fw:0.01, uc:0, g:32.2/FT, rho:64/LBFT3, mode:'bathy', orbits:true, view:'sim', time:0 };
+
+  const SL = {
+    H:   {k:'H',   d:1, toSI:v=>v/FT,     fromSI:v=>v*FT},
+    T:   {k:'T',   d:1, toSI:v=>v,        fromSI:v=>v},
+    dir: {k:'dir', d:0, toSI:v=>v,        fromSI:v=>v},
+    U:   {k:'U',   d:0, toSI:v=>v/KT,     fromSI:v=>v*KT},
+    F:   {k:'F',   d:0, toSI:v=>v/MI,     fromSI:v=>v*MI},
+    tide:{k:'tide',d:1, toSI:v=>v/FT,     fromSI:v=>v*FT},
+    gam: {k:'gam', d:2, toSI:v=>v,        fromSI:v=>v},
+    fw:  {k:'fw',  d:3, toSI:v=>v,        fromSI:v=>v},
+    uc:  {k:'uc',  d:1, toSI:v=>v/KT,     fromSI:v=>v*KT},
+    g:   {k:'g',   d:1, toSI:v=>v/FT,     fromSI:v=>v*FT},
+    rho: {k:'rho', d:1, toSI:v=>v/LBFT3,  fromSI:v=>v*LBFT3}
+  };
+
+  function solveK(omega,h,Uc,g){
+    if(h<=0.001)h=0.001; let k=omega*omega/g;
+    for(let n=0;n<30;n++){const th=Math.tanh(k*h),sig=omega-k*Uc,F=g*k*th-sig*sig,dF=g*th+g*k*h*(1-th*th)+2*Uc*sig,dk=F/dF;k-=dk;if(!isFinite(k)||k<=0){k=omega*omega/g;break;}if(Math.abs(dk)<1e-8)break;}
+    return Math.max(k,1e-5);
+  }
+
+  function field(){
+    const g=st.g,H0=st.H,T=st.T,Uc=st.uc,omega=2*Math.PI/T,L0=g*T*T/(2*Math.PI),c0=g*T/(2*Math.PI),cg0=c0/2,theta0=st.dir*Math.PI/180;
+    const windAdj = st.wind==='off'?1.06: st.wind==='on'?0.92:1.0;
+    const N=380, arr=new Array(N); let brk=-1,Hb=H0,hb=1,thetaB=theta0,gammaUsed=st.gam,Kf=1,prevX=0;
+    for(let i=0;i<N;i++){
+      const x=(i/(N-1))*DX; let h=depthAt(x)-st.tide; const wet=h>0.05;
+      let k,c,n,cg,L,theta,Hloc,Ks,Kr,ub=0,white=false;
+      if(!wet){h=0;k=omega*omega/g;L=2*Math.PI/k;c=0;cg=0;n=0.5;theta=theta0;Hloc=0;Ks=0;Kr=1;}
+      else{
+        k=solveK(omega,h,Uc,g);L=2*Math.PI/k;const sig=omega-k*Uc;c=sig/k;
+        const kh=k*h,sh2=Math.sinh(2*kh);n=0.5*(1+2*kh/(Math.abs(sh2)<1e-6?1e-6:sh2));cg=n*c;
+        const sT=Math.sin(theta0)*c/c0;theta=Math.asin(clamp(sT,-1,1));
+        Kr=Math.sqrt(Math.cos(theta0)/Math.max(1e-4,Math.cos(theta)));Ks=Math.sqrt(cg0/Math.max(1e-4,cg));
+        Hloc=H0*Ks*Kr*Kf;
+        ub=Math.PI*Hloc/(T*Math.max(1e-3,Math.sinh(kh)));
+        if(i>0){const dx=x-prevX;const loss=st.fw*(ub*ub)/(g*Math.max(0.3,h))*dx*0.6;Kf*=Math.exp(-Math.max(0,loss));}
+        const Hmax=0.142*L*Math.tanh(kh);
+        if(Hloc>Hmax){Hloc=Hmax;if(h/L>0.07)white=true;}
+        const gEff=st.gam*windAdj;
+        if(brk<0&&Hloc>=gEff*h){brk=i;Hb=gEff*h;hb=h;thetaB=theta;gammaUsed=gEff;}
+        if(brk>=0&&i>=brk){Hloc=gammaUsed*Math.max(h,0.01);}
+      }
+      prevX=x; arr[i]={x,h,k,L,c,cg,n,theta,H:Hloc,Ks:Ks||0,Kr:Kr||1,ub,white,broken:brk>=0&&i>=brk};
+    }
+    const mwl=new Float32Array(N),cset=1/(1+8/(3*gammaUsed*gammaUsed));let etaB=0;
+    for(let i=0;i<N;i++){const a=arr[i];if(brk<0||i<brk){if(a.h>0.05){const kh=a.k*a.h,s2=Math.sinh(2*kh);mwl[i]=-a.k*a.H*a.H/(8*(Math.abs(s2)<1e-6?1e-6:s2));}else mwl[i]=0;if(brk>=0&&i===brk-1)etaB=mwl[i];}}
+    if(brk>=0){let eta=etaB,ph=arr[brk].h;for(let i=brk;i<N;i++){const a=arr[i];const dh=a.h-ph;ph=a.h;eta+=-cset*dh;mwl[i]=eta;}}
+    const setupMax=brk>=0?mwl[N-1]:0;
+    let sdMin=0; for(let i=0;i<(brk>=0?brk:N);i++) sdMin=Math.min(sdMin,mwl[i]);
+    return {N,arr,mwl,L0,c0,cg0,omega,brk,Hb,hb,thetaB,gammaUsed,setupMax,setdownMin:sdMin};
+  }
+
+  function stockdon(Hs,Tp,beta,g){const L0=g*Tp*Tp/(2*Math.PI);return 1.1*(0.35*beta*Math.sqrt(Hs*L0)+0.5*Math.sqrt(Hs*L0*(0.563*beta*beta+0.004)));}
+  function beachSlope(){let xs=DX;for(let i=0;i<NB;i++){const x=(i/(NB-1))*DX;if(depthAt(x)-st.tide<=0){xs=x;break;}}const x1=Math.max(0,xs-60);const slope=Math.max(0.005,(depthAt(x1)-st.tide)/Math.max(1,xs-x1));return{slope,xs};}
+  function seaSwell(){if(st.T>=11)return{l:'Swell',c:'#0F6E56'};if(st.T>=8)return{l:'Mixed',c:'#BA7517'};return{l:'Sea / chop',c:'#A32D2D'};}
+
+  function getSurf(f){
+    const L0=f.L0, bs=beachSlope(), slope=bs.slope;
+    const Hb = f.brk>=0 ? f.Hb : st.H;
+    const xi = slope/Math.sqrt(Math.max(1e-4, st.H/L0));
+    const btype = xi<0.5?'Spilling': xi<3.3?'Plunging': xi<4.5?'Collapsing':'Surging';
+    const windClean = st.wind==='off'?1: st.wind==='on'?0.08:0.5;
+    const sPeriod = clamp((st.T-5)/9,0,1);
+    const clean = clamp(0.5*sPeriod+0.5*windClean,0,1);
+    let ho; if(xi<0.4)ho=0.05; else if(xi<1.5)ho=(xi-0.4)/1.1*0.9; else if(xi<3.3)ho=0.9; else if(xi<4.5)ho=0.6; else ho=0.35;
+    ho=clamp(ho+(st.wind==='off'?0.12:st.wind==='on'?-0.22:0),0,1);
+    let sBreak; if(xi<0.5)sBreak=0.15+xi*0.5; else if(xi<1)sBreak=0.4+(xi-0.5)*1.2; else if(xi<3.3)sBreak=1.0; else if(xi<4.5)sBreak=0.6; else sBreak=0.4; sBreak=clamp(sBreak,0,1);
+    const sWind=st.wind==='off'?1:st.wind==='on'?0.15:0.55;
+    const sSize=clamp((Hb-0.3)/1.6,0,1);
+    const score=10*(0.32*sBreak+0.24*sPeriod+0.22*sWind+0.22*sSize);
+    let state; if(Hb<0.4)state='flat'; else if(xi<0.5||clean<0.28)state='closeout'; else state='peel';
+    return {L0,slope,Hb,xi,btype,ho,clean,score,state,sPeriod};
+  }
+
+  /* ===== surfer ride model — deterministic from current slider state =====
+     All tunables named here for easy tweaking. */
+  const TAKEOFF_K=0.6,            // takeoff when local H/h >= K*gamma
+        TAKEOFF_ANGLE_DEG=13,     // ...or wave face steeper than this
+        VS_MAX_FTS=28,            // fastest a surfer can travel (ft/s)
+        POPUP_TIME=0.6,           // pop-up / reaction time added to takeoff
+        OPEN_GAP_FT=8,            // initial open gap ahead of breaking section
+        DROP_TIME=1.0,            // minimum ride = the drop itself
+        PEEL_MIN_DEG=4,           // below this peel angle = closeout
+        OUTCOME_HOLD=1.8;         // seconds to hold make/wipeout before looping
+  const VS_MAX=VS_MAX_FTS/FT, OPEN_GAP=OPEN_GAP_FT/FT, TKA=TAKEOFF_ANGLE_DEG*Math.PI/180;
+
+  function computeRide(f,sp){
+    if(sp.state==='flat'||f.brk<0) return {ok:false,outcome:'flat',label:'Flat — nothing to ride',tTakeoff:0,tRide:0,dist:0};
+    if(sp.btype==='Surging')       return {ok:false,outcome:'unrideable',label:'Surging — won\u2019t break',tTakeoff:0,tRide:0,dist:0};
+    const g=f.gammaUsed, thr=TAKEOFF_K*g;
+    /* takeoff point: first station steep enough to catch (H/h threshold OR face angle) */
+    let iEntry=-1,iThr=-1;
+    for(let i=0;i<f.brk;i++){const a=f.arr[i];if(a.h>0.05&&a.H>0){const r=a.H/a.h;if(iEntry<0&&r>=0.4*g)iEntry=i;
+      const faceAng=Math.atan(Math.PI*a.H/Math.max(1e-3,a.L));
+      if(r>=thr||faceAng>=TKA){iThr=i;break;}}}
+    if(iThr<0)iThr=f.brk; if(iEntry<0)iEntry=Math.max(0,iThr-1);
+    /* t_takeoff = integral dx/c from surf-zone entry to takeoff point + pop-up */
+    let tInt=0;
+    for(let i=iEntry+1;i<=iThr;i++){const a=f.arr[i],b=f.arr[i-1];tInt+=(a.x-b.x)/(0.5*(Math.max(0.3,a.c)+Math.max(0.3,b.c)));}
+    const tTakeoff=tInt+POPUP_TIME;
+    /* celerity & peel geometry at the break */
+    const cb=Math.max(0.5,f.arr[f.brk].c);
+    const alpha=Math.abs(f.thetaB), alphaDeg=alpha*180/Math.PI;
+    const Vp=Math.tan(alpha)>1e-3?cb/Math.tan(alpha):1e9;   // peel speed c/tan a
+    const Vs=Math.sin(alpha)>1e-3?cb/Math.sin(alpha):1e9;   // required surfer speed c/sin a
+    /* surf-zone transit time = natural duration of a made wave */
+    let tTransit=0;
+    for(let i=f.brk+1;i<f.N;i++){const a=f.arr[i],b=f.arr[i-1];if(a.h<=0.05)break;tTransit+=(a.x-b.x)/(0.5*(Math.max(0.3,a.c)+Math.max(0.3,b.c)));}
+    tTransit=Math.max(DROP_TIME,tTransit);
+    const closeout = sp.state==='closeout'||alphaDeg<PEEL_MIN_DEG||Vp>VS_MAX;
+    let tRide,dist,outcome,label;
+    if(closeout){
+      const denom=Vp-VS_MAX;
+      tRide=clamp(denom>1e-3?OPEN_GAP/denom:DROP_TIME,DROP_TIME,tTransit*1.2);
+      dist=VS_MAX*tRide; outcome='closeout'; label='Closeout — wipeout';
+    } else {
+      tRide=tTransit; dist=Math.min(Vs,VS_MAX)*tRide; outcome='make'; label='Made it';
+    }
+    return {ok:true,outcome,label,tTakeoff,tRide,dist,alphaDeg,Vp:Vp>1e8?Infinity:Vp,Vs:Vs>1e8?Infinity:Vs,cb};
+  }
+
+  const FOAM_N=380, foam=new Float32Array(FOAM_N);
+
+  function drawSim(f){
+    ctx.clearRect(0,0,W,Hpx); ctx.lineJoin='round'; ctx.lineCap='round';
+    ctx.fillStyle='rgba(55,138,221,0.07)'; ctx.fillRect(0,yToPx(0),W,Hpx-yToPx(0));
+    ctx.strokeStyle='rgba(127,119,221,0.3)'; ctx.setLineDash([4,4]); ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(0,yToPx(0));ctx.lineTo(W,yToPx(0));ctx.stroke();ctx.setLineDash([]);
+    ctx.strokeStyle='rgba(127,119,221,0.8)';ctx.lineWidth=1.1;ctx.beginPath();ctx.moveTo(0,yToPx(st.tide));ctx.lineTo(W,yToPx(st.tide));ctx.stroke();
+    const N=f.N,omega=f.omega,t=st.time,dxStep=W/(N-1);
+    for(let i=0;i<FOAM_N;i++){const a=f.arr[Math.min(N-1,Math.floor(i*N/FOAM_N))];let tg=0;if(a.broken&&a.h>0.05){const d=(i/FOAM_N)-(f.brk/N);tg=clamp(d*2.2,0,1);}else if(a.white)tg=0.35;foam[i]+=(tg-foam[i])*0.08;}
+    let phase=0,prevK=f.arr[0].k;const pts=new Array(N);
+    for(let i=0;i<N;i++){const a=f.arr[i];const dxm=i===0?0:(a.x-f.arr[i-1].x);phase+=0.5*(prevK+a.k)*dxm;prevK=a.k;const base=st.tide+f.mwl[i];let yy=base;
+      if(a.h>0.05&&a.H>0.001){const env=a.H/2,ang=phase-omega*t;let s=-Math.cos(ang);const Ur=a.H*a.L*a.L/Math.pow(Math.max(0.3,a.h),3);const sharp=clamp(Ur/120,0,0.45);s+=sharp*Math.cos(2*ang)*0.5;yy=base+env*s;}
+      pts[i]={px:i*dxStep,py:yToPx(yy)};}
+    for(let i=1;i<N-1;i++)pts[i].py=(pts[i-1].py+2*pts[i].py+pts[i+1].py)*0.25;
+    ctx.beginPath();ctx.moveTo(pts[0].px,pts[0].py);for(let i=1;i<N;i++)ctx.lineTo(pts[i].px,pts[i].py);ctx.lineTo(W,Hpx);ctx.lineTo(0,Hpx);ctx.closePath();ctx.fillStyle=WATER;ctx.fill();
+    ctx.beginPath();ctx.moveTo(pts[0].px,pts[0].py);for(let i=1;i<N;i++)ctx.lineTo(pts[i].px,pts[i].py);ctx.strokeStyle='#185FA5';ctx.lineWidth=1.6;ctx.stroke();
+    ctx.beginPath();let started=false;for(let i=0;i<N;i++){const fv=foam[Math.floor(i*FOAM_N/N)];if(fv>0.02){const px=pts[i].px,py=pts[i].py-1-fv*3;if(!started){ctx.moveTo(px,py);started=true;}else ctx.lineTo(px,py);}else started=false;}ctx.strokeStyle='rgba(255,255,255,0.85)';ctx.lineWidth=2;ctx.stroke();
+    for(let i=0;i<N;i++){const fv=foam[Math.floor(i*FOAM_N/N)];if(fv>0.15){ctx.fillStyle='rgba(255,255,255,'+(0.32*fv)+')';ctx.fillRect(pts[i].px-dxStep*0.6,pts[i].py-3-fv*4,dxStep*1.2,4+fv*4);}}
+    ctx.beginPath();for(let i=0;i<N;i++){const px=i*dxStep,py=yToPx(st.tide+f.mwl[i]);if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}ctx.strokeStyle='#7F77DD';ctx.setLineDash([3,3]);ctx.lineWidth=1.2;ctx.stroke();ctx.setLineDash([]);
+    ctx.beginPath();for(let i=0;i<NB;i++){const x=(i/(NB-1))*DX;const px=xToPx(x),py=yToPx(bathy[i]);if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}ctx.lineTo(W,Hpx);ctx.lineTo(0,Hpx);ctx.closePath();ctx.fillStyle=SAND;ctx.fill();
+    ctx.beginPath();for(let i=0;i<NB;i++){const x=(i/(NB-1))*DX;const px=xToPx(x),py=yToPx(bathy[i]);if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}ctx.strokeStyle=SANDL;ctx.lineWidth=1.2;ctx.stroke();
+    if(f.brk>=0){const px=f.brk*dxStep;ctx.strokeStyle='#E24B4A';ctx.setLineDash([5,4]);ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(px,0);ctx.lineTo(px,Hpx);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#A32D2D';ctx.font='11px '+getComputedStyle(document.body).fontFamily;ctx.fillText('breaker',px+4,13);}
+    if(st.orbits){const stations=[0.16,0.40,0.62];for(const sx of stations){const xi=Math.floor(sx*(N-1));const a=f.arr[xi];if(a.h<0.6||a.broken||a.H<0.05)continue;for(const dz of[0.15,0.5,0.85]){const z=-dz*a.h,kh=a.k*a.h,sh=Math.sinh(kh)||1e-3;const Ah=(a.H/2)*Math.cosh(a.k*(z+a.h))/sh,Av=(a.H/2)*Math.sinh(a.k*(z+a.h))/sh;const ox=xToPx(a.x),oyc=yToPx(st.tide-z),rx=Ah*PXM_Y,ry=Av*PXM_Y;ctx.strokeStyle='rgba(186,117,23,0.55)';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(ox,oyc,Math.max(1,rx),Math.max(0.5,ry),0,0,Math.PI*2);ctx.stroke();const ang=a.k*a.x-omega*t;ctx.fillStyle='#BA7517';ctx.beginPath();ctx.arc(ox+rx*Math.cos(ang),oyc+ry*Math.sin(ang),1.8,0,Math.PI*2);ctx.fill();}}}
+    const bs=beachSlope();const R=stockdon(st.H,st.T,bs.slope,st.g);const TWL=st.tide+f.setupMax+R;const rX=Math.min(DX,bs.xs+R/Math.max(bs.slope,0.005));const rpx=xToPx(rX),tpy=yToPx(TWL);
+    ctx.strokeStyle='#0F6E56';ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(xToPx(bs.xs),yToPx(st.tide));ctx.lineTo(rpx,tpy);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#0F6E56';ctx.beginPath();ctx.arc(rpx,tpy,4,0,Math.PI*2);ctx.fill();ctx.font='11px '+getComputedStyle(document.body).fontFamily;ctx.fillText('TWL',rpx+6,tpy-4);
+    compass(st.dir);
+  }
+  function compass(deg){const cx=W-58,cy=34,r=17;ctx.fillStyle='rgba(255,255,255,0.75)';ctx.beginPath();ctx.arc(cx,cy,r+4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#444441';ctx.lineWidth=1;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(cx-r,cy+r+6);ctx.lineTo(cx+r,cy+r+6);ctx.stroke();const a=deg*Math.PI/180,dx=-Math.cos(a),dy=Math.sin(a),x1=cx+dx*(r-6),y1=cy+dy*(r-6);ctx.strokeStyle='#185FA5';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx-dx*(r-2),cy-dy*(r-2));ctx.lineTo(x1,y1);ctx.stroke();const ah=5,nx=-dy,ny=dx;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x1-dx*ah+nx*ah*0.6,y1-dy*ah+ny*ah*0.6);ctx.lineTo(x1-dx*ah-nx*ah*0.6,y1-dy*ah-ny*ah*0.6);ctx.closePath();ctx.fillStyle='#185FA5';ctx.fill();ctx.fillStyle='#444441';ctx.font='10px '+getComputedStyle(document.body).fontFamily;ctx.fillText(Math.round(deg)+'°',cx-8,cy+r+18);}
+
+  function surfer(c,x,y,s,lean,tumble){
+    c.save();c.translate(x,y);c.rotate(tumble||(lean*0.15));
+    c.fillStyle=BOARD;c.beginPath();c.ellipse(0,9*s,16*s,4*s,lean*0.2,0,Math.PI*2);c.fill();
+    c.strokeStyle=BODY;c.fillStyle=BODY;c.lineWidth=3*s;c.lineCap='round';
+    c.beginPath();c.moveTo(-8*s,8*s);c.lineTo(-3*s,0);c.lineTo(2*s,-6*s);c.moveTo(8*s,8*s);c.lineTo(3*s,-1*s);c.lineTo(2*s,-6*s);c.stroke();
+    c.beginPath();c.moveTo(2*s,-6*s);c.lineTo(4*s,-18*s);c.stroke();
+    c.beginPath();c.moveTo(4*s,-14*s);c.lineTo(-7*s,-19*s);c.moveTo(4*s,-14*s);c.lineTo(15*s,-12*s);c.stroke();
+    c.beginPath();c.arc(5*s,-23*s,4.2*s,0,Math.PI*2);c.fill();c.restore();
+  }
+  function rr(s){return Math.abs(Math.sin(s*12.9898)*43758.5453%1);}
+
+  const MINI_H=80, MINI_YTOP=-5, MINI_YBOT=25;
+  function drawMiniSeabed(top,h){
+    const my=v=>(v-MINI_YTOP)/(MINI_YBOT-MINI_YTOP)*h+top;
+    ctx.fillStyle='rgba(0,0,0,0.06)';ctx.fillRect(0,top,W,h);
+    ctx.strokeStyle='rgba(0,0,0,0.18)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,top);ctx.lineTo(W,top);ctx.stroke();
+    ctx.fillStyle='rgba(55,138,221,0.10)';ctx.fillRect(0,my(st.tide),W,h-(my(st.tide)-top));
+    ctx.strokeStyle='rgba(127,119,221,0.45)';ctx.lineWidth=1;ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(0,my(st.tide));ctx.lineTo(W,my(st.tide));ctx.stroke();ctx.setLineDash([]);
+    ctx.beginPath();for(let i=0;i<NB;i++){const x=(i/(NB-1))*DX,px=xToPx(x),py=my(bathy[i]);if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}ctx.lineTo(W,top+h);ctx.lineTo(0,top+h);ctx.closePath();ctx.fillStyle=SAND;ctx.fill();
+    ctx.beginPath();for(let i=0;i<NB;i++){const x=(i/(NB-1))*DX,px=xToPx(x),py=my(bathy[i]);if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}ctx.strokeStyle=SANDL;ctx.lineWidth=1;ctx.stroke();
+    ctx.fillStyle='rgba(0,0,0,0.3)';ctx.font='10px '+getComputedStyle(document.body).fontFamily;ctx.fillText('Seabed — drag to reshape',6,top+12);
+  }
+
+  /* draws the surfer in whatever ride state the state-machine is in */
+  function drawRider(phase,prog,peelRight,crestBase,breakY,brkH,ss){
+    const t=st.time, dir=peelRight?1:-1;
+    const xTake=peelRight?W*0.30:W*0.70, xEnd=peelRight?W*0.86:W*0.14;
+    function paddle(x,y){
+      ctx.save();ctx.translate(x,y);
+      ctx.fillStyle=BOARD;ctx.beginPath();ctx.ellipse(0,3*ss,17*ss,3.4*ss,0,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=BODY;ctx.fillStyle=BODY;ctx.lineWidth=2.6*ss;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(-9*ss,0);ctx.lineTo(7*ss,-2*ss);ctx.stroke();
+      ctx.beginPath();ctx.arc(9*ss,-3*ss,3.4*ss,0,Math.PI*2);ctx.fill();
+      const a=Math.sin(t*4)*4*ss;ctx.beginPath();ctx.moveTo(2*ss,-1*ss);ctx.lineTo(8*ss,-6*ss+a);ctx.moveTo(2*ss,-1*ss);ctx.lineTo(8*ss,4*ss-a);ctx.stroke();
+      ctx.restore();
+    }
+    if(phase==='wait'||phase==='paddle'){
+      paddle(xTake+Math.sin(t*1.2)*8, crestBase-brkH*0.28+Math.sin(t*1.6)*3);
+    } else if(phase==='popup'){
+      surfer(ctx,xTake,crestBase+brkH*0.05,ss,dir*0.2,0);
+    } else if(phase==='drop'){
+      surfer(ctx,xTake+dir*brkH*0.12*prog,crestBase+brkH*(0.1+0.42*prog),ss,dir*0.6,0);
+    } else if(phase==='ride'){
+      const x=clamp(xTake+(xEnd-xTake)*prog,40,W-40),y=crestBase+brkH*0.4+Math.sin(t*0.9)*3;
+      surfer(ctx,x,y,ss,dir*0.5,0);
+      ctx.strokeStyle='rgba(255,255,255,0.35)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x-dir*8,y+6);ctx.quadraticCurveTo(x-dir*25,y+10,x-dir*40,y+4);ctx.stroke();
+    } else if(phase==='make'){
+      const x=clamp(xEnd,40,W-40),y=crestBase-brkH*0.05-Math.abs(Math.sin(t*3))*4;
+      surfer(ctx,x,y,ss,-dir*0.3,0);
+      for(let i=0;i<6;i++){ctx.fillStyle='rgba(255,255,255,'+(0.4*Math.abs(Math.sin(t*3)))+')';ctx.beginPath();ctx.arc(x-dir*10+rr(i+9)*20,y-rr(i+19)*16,1.5+rr(i+29)*2,0,Math.PI*2);ctx.fill();}
+    } else { /* wipeout — tumbling + whitewater */
+      surfer(ctx,W*0.5+Math.sin(t*2)*10,breakY-brkH*0.05,ss,0,Math.sin(t*3)*0.8+t*0.5);
+      ctx.save();ctx.translate(W*0.58+Math.sin(t*2)*10,breakY+5+Math.cos(t*2.5)*5);ctx.rotate(t*2.2);
+      ctx.fillStyle=BOARD;ctx.beginPath();ctx.ellipse(0,0,14*ss,3*ss,0,0,Math.PI*2);ctx.fill();ctx.restore();
+      for(let i=0;i<14;i++){ctx.fillStyle='rgba(255,255,255,'+(0.4+rr(i)*0.2)+')';ctx.beginPath();ctx.arc(W*0.5+Math.sin(t*2.5+i)*30,breakY-10+rr(i+5)*30,1.5+rr(i+15)*4,0,Math.PI*2);ctx.fill();}
+    }
+  }
+
+  function drawSurf(f,sp,ride){
+    const t=st.time;
+    ctx.clearRect(0,0,W,Hpx);ctx.lineJoin='round';ctx.lineCap='round';
+    const font=getComputedStyle(document.body).fontFamily;
+    const ho=sp.ho, xi=sp.xi, btype=sp.btype;
+    const HbFt=sp.Hb*FT;
+    const size=clamp(HbFt*22+18,22,380);
+    const chopA=(1-sp.clean)*5;
+
+    /* breaker-type visual parameters */
+    let lipCurl,foamCasc,faceAlpha;
+    if(btype==='Surging'){lipCurl=0;foamCasc=0.1;faceAlpha=0.35;}
+    else if(btype==='Collapsing'){lipCurl=0.2;foamCasc=0.4;faceAlpha=0.55;}
+    else if(btype==='Spilling'){lipCurl=0.05;foamCasc=0.85;faceAlpha=0.4;}
+    else{lipCurl=clamp(ho,0.1,0.95);foamCasc=0.25;faceAlpha=0.65;}
+
+    /* layout */
+    const viewBot=Hpx-MINI_H;
+    const horizY=viewBot*0.24, beachTop=viewBot*0.86;
+    const breakY=horizY+(beachTop-horizY)*0.62;
+    const brkH=size*0.35;
+    const crestBase=breakY-brkH;
+    const breathe=Math.sin(t*1.1)*brkH*0.03;
+    function crestAt(x){return crestBase-Math.sin((x/W)*Math.PI)*brkH*0.1+Math.sin(x*0.02+t*2)*chopA*0.4+breathe;}
+
+    /* sky */
+    const skyG=ctx.createLinearGradient(0,0,0,horizY);
+    skyG.addColorStop(0,'rgba(130,175,225,0.35)');skyG.addColorStop(1,'rgba(175,205,235,0.18)');
+    ctx.fillStyle=skyG;ctx.fillRect(0,0,W,horizY);
+    /* ocean */
+    const ocG=ctx.createLinearGradient(0,horizY,0,beachTop);
+    ocG.addColorStop(0,'rgba(22,75,145,0.4)');ocG.addColorStop(0.5,'rgba(35,105,175,0.3)');ocG.addColorStop(1,'rgba(55,138,221,0.12)');
+    ctx.fillStyle=ocG;ctx.fillRect(0,horizY,W,beachTop-horizY);
+    /* horizon */
+    ctx.strokeStyle='rgba(85,125,165,0.5)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,horizY);ctx.lineTo(W,horizY);ctx.stroke();
+    /* beach */
+    const bhG=ctx.createLinearGradient(0,beachTop-10,0,viewBot);
+    bhG.addColorStop(0,'rgba(160,155,140,0.2)');bhG.addColorStop(0.15,'rgba(136,135,128,0.5)');bhG.addColorStop(1,'rgba(120,118,110,0.55)');
+    ctx.fillStyle=bhG;ctx.fillRect(0,beachTop-10,W,viewBot-beachTop+10);
+    /* mini seabed */
+    drawMiniSeabed(viewBot,MINI_H);
+
+    /* === FLAT === */
+    if(sp.state==='flat'){
+      for(let r=0;r<10;r++){const y=horizY+(beachTop-horizY)*(r+0.5)/10,p=r/10;const narrow=1-(1-p)*0.35,margin=W*(1-narrow)*0.5;
+        ctx.strokeStyle='rgba(24,95,165,'+(0.06+p*0.1)+')';ctx.lineWidth=0.5+p*1.2;ctx.beginPath();
+        for(let x=margin;x<=W-margin;x+=10){const yy=y+Math.sin(x*0.015+t*1.5+r*2)*(1+p*4);if(x<=margin)ctx.moveTo(x,yy);else ctx.lineTo(x,yy);}ctx.stroke();}
+      /* surfer sitting */
+      const sY=(horizY+beachTop)*0.52,ss=0.9;
+      ctx.save();ctx.translate(W*0.5,sY);
+      ctx.fillStyle=BOARD;ctx.beginPath();ctx.ellipse(0,6*ss,18*ss,3.5*ss,0,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=BODY;ctx.fillStyle=BODY;ctx.lineWidth=2.5*ss;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(0,4*ss);ctx.lineTo(0,-8*ss);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(0,-4*ss);ctx.lineTo(-8*ss,-8*ss);ctx.moveTo(0,-4*ss);ctx.lineTo(8*ss,-8*ss);ctx.stroke();
+      ctx.beginPath();ctx.arc(0,-12*ss,3.5*ss,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.moveTo(-3*ss,4*ss);ctx.lineTo(-5*ss,10*ss);ctx.moveTo(3*ss,4*ss);ctx.lineTo(5*ss,10*ss);ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle='rgba(95,94,90,0.6)';ctx.font='500 16px '+font;ctx.textAlign='center';
+      ctx.fillText('Flat — waiting for waves',W/2,sY-28);ctx.textAlign='left';
+      windHUD();return;
+    }
+
+    /* approaching swells */
+    const nSw=5,swGap=Math.max(15,(crestBase-horizY-20)/nSw),spd=50/Math.max(6,st.T);
+    for(let i=0;i<nSw+2;i++){const raw=horizY+10+((t*spd+i*swGap)%(swGap*(nSw+1)));
+      if(raw<horizY+4||raw>crestBase-8)continue;
+      const p=(raw-horizY)/(crestBase-horizY),amp=1+p*p*size*0.05;
+      const narrow=1-(1-p)*0.4,margin=W*(1-narrow)*0.5;
+      ctx.fillStyle='rgba(18,65,130,'+(0.04+p*0.15)+')';ctx.beginPath();
+      for(let x=margin;x<=W-margin;x+=8){const fr=(x-margin)/(W-2*margin);const cv=Math.sin(fr*Math.PI)*amp*0.5;const rp=Math.sin(x*0.022+t*2.5+i*3.7)*(0.4+p*1.8);if(x<=margin)ctx.moveTo(x,raw-cv+rp);else ctx.lineTo(x,raw-cv+rp);}
+      for(let x=W-margin;x>=margin;x-=8){const fr=(x-margin)/(W-2*margin);ctx.lineTo(x,raw+amp*0.35-Math.sin(fr*Math.PI)*amp*0.1);}ctx.closePath();ctx.fill();
+      ctx.strokeStyle='rgba(24,95,165,'+(0.08+p*0.25)+')';ctx.lineWidth=0.6+p*2;ctx.beginPath();
+      for(let x=margin;x<=W-margin;x+=8){const fr=(x-margin)/(W-2*margin);const cv=Math.sin(fr*Math.PI)*amp*0.5;const rp=Math.sin(x*0.022+t*2.5+i*3.7)*(0.4+p*1.8);if(x<=margin)ctx.moveTo(x,raw-cv+rp);else ctx.lineTo(x,raw-cv+rp);}ctx.stroke();}
+
+    /* white water zone below break */
+    const foamTop=breakY+5,foamBot=beachTop-5;
+    if(foamBot>foamTop+10){const fzG=ctx.createLinearGradient(0,foamTop,0,foamBot);
+      fzG.addColorStop(0,'rgba(255,255,255,0.4)');fzG.addColorStop(0.3,'rgba(240,245,250,0.25)');fzG.addColorStop(0.7,'rgba(200,220,235,0.12)');fzG.addColorStop(1,'rgba(180,210,230,0.03)');
+      ctx.fillStyle=fzG;ctx.fillRect(0,foamTop,W,foamBot-foamTop);
+      ctx.strokeStyle='rgba(255,255,255,0.3)';ctx.lineWidth=1.5;ctx.beginPath();
+      for(let x=0;x<=W;x+=8){const y=foamBot+Math.sin(x*0.018+t*2)*3;if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();
+      for(let i=0;i<30;i++){const fx=rr(i+800)*W,fy=foamTop+rr(i+900)*(foamBot-foamTop),dp=(fy-foamTop)/(foamBot-foamTop);
+        ctx.fillStyle='rgba(255,255,255,'+(0.12-dp*0.06+Math.sin(t*2.5+i*0.9)*0.05)+')';ctx.beginPath();ctx.arc(fx+Math.sin(t*1.8+i)*2,fy,1+rr(i+1000)*4*(1-dp*0.7),0,Math.PI*2);ctx.fill();}}
+
+    /* ===== MAIN WAVE ===== */
+    const peelRight=st.dir>=0;
+    const isCloseout=sp.state==='closeout';
+    const ss=clamp(size/80,0.7,1.5);
+
+    if(isCloseout){
+      /* --- CLOSEOUT: wave face --- */
+      const fG=ctx.createLinearGradient(0,crestBase-brkH*0.15,0,breakY+5);
+      fG.addColorStop(0,'rgba(18,70,140,'+faceAlpha+')');fG.addColorStop(0.5,'rgba(30,100,170,'+(faceAlpha*0.7)+')');fG.addColorStop(1,'rgba(55,138,221,'+(faceAlpha*0.3)+')');
+      ctx.beginPath();for(let x=0;x<=W;x+=5){if(x===0)ctx.moveTo(x,crestAt(x));else ctx.lineTo(x,crestAt(x));}
+      ctx.lineTo(W,breakY+5);ctx.lineTo(0,breakY+5);ctx.closePath();ctx.fillStyle=fG;ctx.fill();
+
+      /* lip throw (plunging/collapsing) */
+      if(lipCurl>0.1){const lipH=brkH*lipCurl*0.5;ctx.strokeStyle=WATER2;ctx.lineWidth=2;ctx.beginPath();
+        for(let x=0;x<=W;x+=8){const cy=crestAt(x);if(x===0)ctx.moveTo(x+lipH*0.6,cy+lipH*0.8);else ctx.lineTo(x+lipH*0.6+Math.sin(x*0.03+t*3)*2,cy+lipH*0.8);}ctx.stroke();}
+
+      /* foam crest */
+      ctx.beginPath();for(let x=0;x<=W;x+=4){if(x===0)ctx.moveTo(x,crestAt(x));else ctx.lineTo(x,crestAt(x));}
+      ctx.strokeStyle=FOAM;ctx.lineWidth=Math.max(3,brkH*0.06+foamCasc*4);ctx.stroke();
+
+      /* cascading foam (spilling) */
+      if(foamCasc>0.3){for(let i=0;i<Math.floor(foamCasc*40);i++){const fx=rr(i+150)*W,prog=(t*1.2+rr(i+250)*2)%1,fy=crestAt(fx)+prog*brkH*0.7;
+        if(fy>breakY)continue;ctx.fillStyle='rgba(255,255,255,'+(0.4*(1-prog)*foamCasc)+')';ctx.beginPath();ctx.arc(fx+Math.sin(t*3+i)*3,fy,1.5+rr(i+350)*3*(1-prog),0,Math.PI*2);ctx.fill();}}
+
+      /* spray */
+      for(let i=0;i<20;i++){const fx=rr(i+100)*W,prog=(t*0.8+rr(i+200)*3)%1.5;if(prog>1)continue;
+        ctx.fillStyle='rgba(255,255,255,'+(0.45*(1-prog))+')';ctx.beginPath();ctx.arc(fx+Math.sin(t*3+i)*4,crestAt(fx)-prog*brkH*0.35-rr(i+400)*8,1.5+rr(i+500)*4,0,Math.PI*2);ctx.fill();}
+
+      /* extra white water */
+      const wwG=ctx.createLinearGradient(0,breakY,0,breakY+(beachTop-breakY)*0.5);
+      wwG.addColorStop(0,'rgba(255,255,255,0.5)');wwG.addColorStop(0.5,'rgba(255,255,255,0.25)');wwG.addColorStop(1,'rgba(200,220,235,0.05)');
+      ctx.fillStyle=wwG;ctx.fillRect(0,breakY,W,(beachTop-breakY)*0.5);
+      for(let i=0;i<50;i++){const fx=rr(i+600)*W,fy=breakY+rr(i+700)*(beachTop-breakY)*0.5,dp=(fy-breakY)/((beachTop-breakY)*0.5);
+        ctx.fillStyle='rgba(255,255,255,'+(0.2-dp*0.12+Math.sin(t*3+i)*0.06)+')';ctx.beginPath();ctx.arc(fx+Math.sin(t*2+i)*3,fy,1.5+rr(i+800)*4*(1-dp),0,Math.PI*2);ctx.fill();}
+
+      label(btype+' closeout','#A32D2D');
+    }
+    else{
+      /* --- PEEL: progressive break --- */
+      const peelCycle=10+st.T*0.5;
+      const peelFrac=(t/peelCycle)%1;
+      const peelX=peelRight?peelFrac*W:(1-peelFrac)*W;
+
+      /* unbroken face */
+      const faceS=peelRight?peelX:0,faceE=peelRight?W:peelX;
+      if(faceE>faceS+5){
+        const fG2=ctx.createLinearGradient(0,crestBase,0,breakY+5);
+        fG2.addColorStop(0,'rgba(15,70,140,'+faceAlpha+')');fG2.addColorStop(0.35,'rgba(25,95,165,'+(faceAlpha*0.8)+')');
+        fG2.addColorStop(0.7,'rgba(40,120,185,'+(faceAlpha*0.55)+')');fG2.addColorStop(1,'rgba(55,138,221,'+(faceAlpha*0.25)+')');
+        ctx.save();ctx.beginPath();ctx.rect(faceS,0,faceE-faceS,Hpx);ctx.clip();
+        ctx.beginPath();for(let x=faceS;x<=faceE;x+=5){if(x<=faceS)ctx.moveTo(x,crestAt(x));else ctx.lineTo(x,crestAt(x));}
+        ctx.lineTo(faceE,breakY+8);ctx.lineTo(faceS,breakY+8);ctx.closePath();ctx.fillStyle=fG2;ctx.fill();
+
+        /* lip throw on clean face (plunging) */
+        if(lipCurl>0.15){const lipH=brkH*lipCurl*0.5;ctx.strokeStyle='rgba(24,95,165,0.5)';ctx.lineWidth=2;ctx.beginPath();
+          for(let x=faceS;x<=faceE;x+=8){const cy=crestAt(x);if(x<=faceS)ctx.moveTo(x+lipH*0.6,cy+lipH*0.8);else ctx.lineTo(x+lipH*0.6+Math.sin(x*0.03+t*3)*2,cy+lipH*0.8);}ctx.stroke();}
+
+        /* crest foam */
+        ctx.beginPath();for(let x=faceS;x<=faceE;x+=4){if(x<=faceS)ctx.moveTo(x,crestAt(x));else ctx.lineTo(x,crestAt(x));}
+        ctx.strokeStyle=FOAM;ctx.lineWidth=Math.max(2,brkH*0.04);ctx.stroke();
+
+        /* cascading foam on face (spilling) */
+        if(foamCasc>0.3){for(let i=0;i<Math.floor(foamCasc*20);i++){const fx=faceS+rr(i+150)*(faceE-faceS),prog=(t*1.2+rr(i+250)*2)%1,fy=crestAt(fx)+prog*brkH*0.6;
+          if(fy>breakY)continue;ctx.fillStyle='rgba(255,255,255,'+(0.35*(1-prog)*foamCasc)+')';ctx.beginPath();ctx.arc(fx,fy,1+rr(i+350)*3*(1-prog),0,Math.PI*2);ctx.fill();}}
+        ctx.restore();
+      }
+
+      /* broken section (white water where wave already broke) */
+      const wwS=peelRight?0:peelX,wwE=peelRight?peelX:W;
+      if(wwE>wwS+5){const wwH2=brkH*0.45,wwCrest=breakY-wwH2;
+        const wwG2=ctx.createLinearGradient(0,wwCrest,0,breakY+5);
+        wwG2.addColorStop(0,'rgba(255,255,255,0.55)');wwG2.addColorStop(0.5,'rgba(220,235,245,0.35)');wwG2.addColorStop(1,'rgba(180,210,230,0.12)');
+        ctx.save();ctx.beginPath();ctx.rect(wwS,0,wwE-wwS,Hpx);ctx.clip();
+        ctx.beginPath();for(let x=wwS;x<=wwE;x+=6){const rp=Math.sin(x*0.04+t*4)*3+Math.sin(x*0.09-t*3)*2;if(x<=wwS)ctx.moveTo(x,wwCrest+rp);else ctx.lineTo(x,wwCrest+rp);}
+        ctx.lineTo(wwE,breakY+8);ctx.lineTo(wwS,breakY+8);ctx.closePath();ctx.fillStyle=wwG2;ctx.fill();
+        for(let i=0;i<25;i++){const fx=wwS+rr(i+100)*(wwE-wwS),fy=wwCrest+rr(i+200)*wwH2;
+          ctx.fillStyle='rgba(255,255,255,'+(0.25+Math.sin(t*3+i)*0.08)+')';ctx.beginPath();ctx.arc(fx,fy,1.5+rr(i+300)*3,0,Math.PI*2);ctx.fill();}
+        ctx.restore();}
+
+      /* barrel tube at peel point */
+      if(lipCurl>0.2){const tubeX=clamp(peelX+(peelRight?-50:50),40,W-40);
+        ctx.beginPath();ctx.ellipse(tubeX,crestBase+brkH*0.3,40+lipCurl*50,brkH*lipCurl*0.6,-0.1,0,Math.PI*2);
+        ctx.fillStyle='rgba(8,68,124,'+(0.12+lipCurl*0.35)+')';ctx.fill();}
+
+      /* spray at peel point */
+      const pw=50+size*0.12;
+      for(let i=0;i<15;i++){const prog=(t*1.5+rr(i+500)*3)%1.5;if(prog>1)continue;const sx=peelX+Math.sin(t*4+i*1.3)*pw*0.3;
+        ctx.fillStyle='rgba(255,255,255,'+(0.45*(1-prog))+')';ctx.beginPath();ctx.arc(sx,crestBase-prog*brkH*0.35-rr(i+600)*6,1.5+rr(i+700)*3.5,0,Math.PI*2);ctx.fill();}
+
+      /* label by breaker type */
+      const lbl=btype==='Surging'?'Surging — barely breaks':btype==='Collapsing'?'Collapsing — steep surge':lipCurl>0.5?'Barreling — tube ride':btype==='Spilling'?'Spilling — soft peel':'Peeling — open face';
+      label(lbl,btype==='Surging'||btype==='Collapsing'?'#854F0B':'#27500A');
+    }
+
+    /* === RIDE STATE MACHINE: paddle -> pop-up -> drop -> ride -> make/wipeout === */
+    if(ride.ok){
+      const tPop=ride.tTakeoff, tDrop=tPop+0.3, tRideS=tDrop+0.7, tRideE=tRideS+ride.tRide;
+      const cyc=tRideE+OUTCOME_HOLD, rc=t%cyc;
+      let phase,prog=0;
+      if(rc<tPop)phase='paddle';
+      else if(rc<tDrop)phase='popup';
+      else if(rc<tRideS){phase='drop';prog=(rc-tDrop)/0.7;}
+      else if(rc<tRideE){phase='ride';prog=(rc-tRideS)/Math.max(0.1,ride.tRide);}
+      else phase=ride.outcome==='make'?'make':'wipeout';
+      drawRider(phase,prog,peelRight,crestBase,breakY,brkH,ss);
+    } else {
+      drawRider('wait',0,peelRight,crestBase,breakY,brkH,ss);
+    }
+
+    /* wind effects */
+    if(st.wind==='off'){ctx.strokeStyle='rgba(255,255,255,0.45)';ctx.lineWidth=1.5;
+      for(let i=0;i<10;i++){const sx=W*0.08+rr(i+1100)*W*0.84,bS=crestAt(sx),ph=t*1.5+i*0.5,dy=-(ph%2.5)*14;
+        ctx.beginPath();ctx.moveTo(sx,bS+dy*0.2);ctx.lineTo(sx-10,bS+dy-10);ctx.stroke();}}
+    else if(st.wind==='on'){ctx.strokeStyle='rgba(255,255,255,0.3)';ctx.lineWidth=1.5;
+      for(let i=0;i<10;i++){const sx=W*0.08+rr(i+1200)*W*0.84,ph=t*2+i*0.6;
+        ctx.beginPath();ctx.moveTo(sx,crestBase);ctx.lineTo(sx+7,crestBase+(ph%1.5)*12+6);ctx.stroke();}}
+    windHUD();
+  }
+  function label(txt,col){ctx.fillStyle=col;ctx.font='500 16px '+getComputedStyle(document.body).fontFamily;ctx.fillText(txt,18,30);}
+  function windHUD(){const lab=st.wind==='off'?'offshore wind':st.wind==='on'?'onshore wind':'cross wind';ctx.fillStyle='rgba(95,94,90,0.9)';ctx.font='12px '+getComputedStyle(document.body).fontFamily;ctx.textAlign='right';ctx.fillText(lab,W-18,30);ctx.textAlign='left';}
+
+  function metrics(f,sp,ride){
+    const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+    const idx=f.brk>=0?Math.max(0,f.brk-1):Math.floor(f.N*0.6),p=f.arr[idx];
+    set('m-L0',(f.L0*FT).toFixed(0));set('m-L',(p.L*FT).toFixed(1));set('m-c',(p.c*KT).toFixed(2));set('m-cg',(p.cg*KT).toFixed(2));
+    const ratio=p.L>0?p.h/p.L:999,reg=document.getElementById('m-reg');
+    if(ratio>0.5){reg.textContent='Deep';reg.style.background='#E6F1FB';reg.style.color='#0C447C';}
+    else if(ratio<0.05){reg.textContent='Shallow';reg.style.background='#FAEEDA';reg.style.color='#854F0B';}
+    else{reg.textContent='Intermediate';reg.style.background='#EEEDFE';reg.style.color='#3C3489';}
+    set('m-st',(st.H/f.L0).toFixed(3));
+    const Ur=p.H*p.L*p.L/Math.pow(Math.max(0.3,p.h),3);set('m-ur',Ur.toFixed(1));
+    set('m-th',Ur>25?'Cnoidal':(st.H/p.L>0.04?'Stokes':'Linear'));
+    const bs=beachSlope(),xi=bs.slope/Math.sqrt(Math.max(1e-4,st.H/f.L0));set('m-xi',xi.toFixed(2));
+    const bt=document.getElementById('m-bt');let lab,col;if(xi<0.5){lab='Spilling';col='#0C447C';}else if(xi<3.3){lab='Plunging';col='#3C3489';}else if(xi<4.5){lab='Collapsing';col='#854F0B';}else{lab='Surging';col='#A32D2D';}bt.textContent=lab;bt.style.color=col;
+    set('m-Hb',f.brk>=0?(f.Hb*FT).toFixed(1)+' / '+(f.hb*FT).toFixed(1):'—');set('m-sd',(f.setdownMin*FT).toFixed(2));set('m-su',(f.setupMax*FT).toFixed(2));
+    const R=stockdon(st.H,st.T,bs.slope,st.g);set('m-R',(R*FT).toFixed(2));set('m-TWL',((st.tide+f.setupMax+R)*FT).toFixed(2));
+    let V=0;if(f.brk>=0){const Cf=Math.max(0.002,st.fw);V=(bs.slope/Cf)*Math.sqrt(st.g*Math.max(0.1,f.hb))*Math.sin(f.thetaB)*Math.cos(f.thetaB)*0.25;}set('m-V',(V*KT).toFixed(2));
+    const E0=(1/8)*st.rho*st.g*st.H*st.H;const Pkwm=E0*f.cg0/1000;set('m-P',(Pkwm/FT).toFixed(1));
+    const ssv=seaSwell();const ss=document.getElementById('m-ss');ss.textContent=ssv.l;ss.style.color=ssv.c;
+
+    const num=document.getElementById('sf-num');const sc=sp.score;num.textContent=sc.toFixed(1);
+    const col2=sc>=7.5?'#27500A':sc>=5?'#854F0B':'#A32D2D';const barcol=sc>=7.5?'#639922':sc>=5?'#BA7517':'#E24B4A';
+    num.style.color=col2;
+    const bar=document.getElementById('sf-bar');bar.style.width=clamp(sc*10,0,100)+'%';bar.style.background=barcol;
+    let vd; if(sp.state==='flat')vd='Flat — nothing to surf'; else if(sc>=8)vd='Pumping — go now'; else if(sc>=6.5)vd='Fun — worth a paddle'; else if(sc>=4.5)vd='Marginal — soft and small'; else if(sc>=2.5)vd='Junky — blown out'; else vd='Barely breaking';
+    document.getElementById('sf-verdict').textContent=vd;document.getElementById('sf-verdict').style.color=col2;
+    document.getElementById('sf-sub').textContent=sp.btype+' break · ξ '+sp.xi.toFixed(2)+' · '+(sp.state==='peel'?'peeling wall':sp.state==='closeout'?'closeout':'flat');
+    const sbt=document.getElementById('sf-bt');sbt.textContent=sp.btype;sbt.style.color=col;
+    set('sf-xi',sp.xi.toFixed(2));set('sf-T',st.T.toFixed(st.T%1?1:0));set('sf-Hb',(sp.Hb*FT).toFixed(1));
+    const wall=document.getElementById('sf-wall');wall.textContent=sp.state==='peel'?(sp.ho>0.55?'Barrel':'Open'):sp.state==='closeout'?'Closeout':'Flat';wall.style.color=sp.state==='peel'?'#27500A':'#A32D2D';
+    set('sf-wind',st.wind==='off'?'Offshore':st.wind==='on'?'Onshore':'Cross');
+    set('sf-P',(Pkwm/FT).toFixed(1));
+    const sfss=document.getElementById('sf-ss');sfss.textContent=ssv.l;sfss.style.color=ssv.c;
+    set('sf-takeoff',ride.ok?ride.tTakeoff.toFixed(1):'\u2014');
+    set('sf-ride',ride.ok?ride.tRide.toFixed(1):'\u2014');
+    const out=document.getElementById('sf-outcome');
+    out.textContent=ride.ok?ride.label+' · '+(ride.dist*FT).toFixed(0)+' ft':ride.label;
+    out.style.color=ride.outcome==='make'?'#27500A':ride.outcome==='closeout'?'#A32D2D':'#5F5E5A';
+  }
+
+  let drag=false,lpx=-1,lpy=-1;
+  function pt(e){const r=canvas.getBoundingClientRect();const cx=e.touches?e.touches[0].clientX:e.clientX,cy=e.touches?e.touches[0].clientY:e.clientY;return{px:(cx-r.left)*(canvas.width/r.width),py:(cy-r.top)*(canvas.height/r.height)};}
+  function editBathy(x,y){
+    if(st.mode==='bathy'){const ic=clamp(x/DX,0,1)*(NB-1),i0=Math.max(0,Math.floor(ic-4)),i1=Math.min(NB-1,Math.ceil(ic+4));for(let i=i0;i<=i1;i++){const d=Math.abs(i-ic),w=Math.exp(-(d*d)/4.5);bathy[i]=bathy[i]*(1-w)+y*w;}}
+    else{st.tide=clamp(y,-3,3);const c=SL.tide;document.getElementById('s-tide').value=c.fromSI(st.tide);document.getElementById('o-tide').textContent=c.fromSI(st.tide).toFixed(c.d);}
+  }
+  function edit(px,py){
+    if(st.view==='surf'){const miniTop=Hpx-MINI_H;if(py<miniTop)return;editBathy((px/W)*DX,MINI_YTOP+(py-miniTop)/MINI_H*(MINI_YBOT-MINI_YTOP));}
+    else editBathy(pxToX(px),pxToY(py));
+  }
+  canvas.addEventListener('mousedown',e=>{drag=true;const p=pt(e);lpx=p.px;lpy=p.py;edit(p.px,p.py);});
+  window.addEventListener('mouseup',()=>drag=false);
+  canvas.addEventListener('mousemove',e=>{if(!drag)return;const p=pt(e);const steps=Math.max(1,Math.floor(Math.hypot(p.px-lpx,p.py-lpy)/4));for(let s=1;s<=steps;s++){const tt=s/steps;edit(lpx+(p.px-lpx)*tt,lpy+(p.py-lpy)*tt);}lpx=p.px;lpy=p.py;});
+  canvas.addEventListener('touchstart',e=>{e.preventDefault();drag=true;const p=pt(e);lpx=p.px;lpy=p.py;edit(p.px,p.py);},{passive:false});
+  canvas.addEventListener('touchmove',e=>{if(!drag)return;e.preventDefault();const p=pt(e);edit(p.px,p.py);lpx=p.px;lpy=p.py;},{passive:false});
+  canvas.addEventListener('touchend',()=>drag=false);
+
+  function syncSlider(id){const c=SL[id],el=document.getElementById('s-'+id),o=document.getElementById('o-'+id);const dv=c.fromSI(st[c.k]);if(el)el.value=dv;if(o)o.textContent=dv.toFixed(c.d);}
+  function bind(id){const c=SL[id],el=document.getElementById('s-'+id),o=document.getElementById('o-'+id);el.addEventListener('input',()=>{const dv=parseFloat(el.value);st[c.k]=c.toSI(dv);o.textContent=dv.toFixed(c.d);});}
+  for(const id in SL) bind(id);
+
+  function applyFetch(){if(st.U<0.5)return;const g=st.g,U=st.U,F=Math.max(1,st.F)*1000;const Hs=0.0016*Math.sqrt(g*F)*U/g,Tp=0.286*Math.pow(g*F/(U*U),1/3)*U/g;if(!isFinite(Hs)||!isFinite(Tp))return;st.H=clamp(Hs,0.2,8);st.T=clamp(Tp,3,20);syncSlider('H');syncSlider('T');}
+  document.getElementById('s-U').addEventListener('change',applyFetch);document.getElementById('s-F').addEventListener('change',applyFetch);
+
+  const mb=document.getElementById('ws-mb'),mt=document.getElementById('ws-mt');
+  mb.addEventListener('click',()=>{st.mode='bathy';mb.classList.add('on');mt.classList.remove('on');document.getElementById('ws-hint').textContent='Drag seabed to reshape';});
+  mt.addEventListener('click',()=>{st.mode='tide';mt.classList.add('on');mb.classList.remove('on');document.getElementById('ws-hint').textContent='Click vertically to set tide';});
+  const ob=document.getElementById('ws-orb');ob.addEventListener('click',()=>{st.orbits=!st.orbits;ob.classList.toggle('on',st.orbits);});
+  document.querySelectorAll('#seg-wind button').forEach(b=>{b.addEventListener('click',()=>{st.wind=b.getAttribute('data-w');document.querySelectorAll('#seg-wind button').forEach(x=>x.classList.remove('on'));b.classList.add('on');});});
+  document.querySelectorAll('[data-p]').forEach(b=>{b.addEventListener('click',()=>{const p=b.getAttribute('data-p');
+    if(p==='ob'){preset('beach');setv({H:3,T:14,dir:25,U:0,F:2500,tide:0,gam:0.78,fw:0.01,uc:0,wind:'off'});}
+    else if(p==='chop'){preset('default');setv({H:0.6,T:4,dir:10,U:8,F:5,tide:0.2,gam:0.78,fw:0.02,uc:0,wind:'on'});}
+    else if(p==='reef'){preset('reef');setv({H:2,T:11,dir:0,U:0,F:1500,tide:0,gam:0.9,fw:0.04,uc:0,wind:'off'});}
+    else if(p==='bar'){preset('bar');setv({H:2,T:12,dir:15,U:0,F:1800,tide:0,gam:0.78,fw:0.015,uc:0,wind:'cross'});}});});
+  document.getElementById('ws-reset').addEventListener('click',()=>preset('default'));
+  function setv(v){Object.assign(st,v);for(const id in SL){const c=SL[id];const el=document.getElementById('s-'+id),o=document.getElementById('o-'+id);const dv=c.fromSI(st[c.k]);if(el)el.value=dv;if(o)o.textContent=dv.toFixed(c.d);}if(v.wind)document.querySelectorAll('#seg-wind button').forEach(x=>x.classList.toggle('on',x.getAttribute('data-w')===v.wind));}
+
+  const vSim=document.getElementById('v-sim'),vSurf=document.getElementById('v-surf');
+  function setView(v){st.view=v;vSim.classList.toggle('on',v==='sim');vSurf.classList.toggle('on',v==='surf');document.getElementById('ws-phys').style.display=v==='sim'?'block':'none';document.getElementById('ws-surf').style.display=v==='surf'?'block':'none';document.getElementById('ws-leg').style.display=v==='sim'?'flex':'none';canvas.style.cursor='crosshair';document.getElementById('ws-hint').textContent=v==='sim'?'Drag seabed to reshape':'Drag seabed profile below to reshape';}
+  vSim.addEventListener('click',()=>setView('sim'));vSurf.addEventListener('click',()=>setView('surf'));
+
+  let last=performance.now();
+  function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;st.time+=dt;const f=field();const sp=getSurf(f);const ride=computeRide(f,sp);if(st.view==='surf')drawSurf(f,sp,ride);else drawSim(f);metrics(f,sp,ride);requestAnimationFrame(loop);}
+  requestAnimationFrame(loop);
+})();
+</script>
+</div>
+</body>
+</html>
